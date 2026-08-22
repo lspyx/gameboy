@@ -14,6 +14,14 @@ imm8	The following byte
 imm16	The following two bytes, in little-endian order
 */
 
+typedef enum eInstructionMask {
+    IM_LD_R16_IMM16 = 0b0000'0001,
+    IM_LD_MEMR16_A = 0b0000'0010,
+    IM_LD_A_MEMR16 = 0b0000'1010,
+    IM_LD_MEMIMM16_SP = 0b0000'1000,
+    IM_LD_R8_IMM8 = 0b0000'0110,
+} eInstructionMask;
+
 int nop_handler(struct cpu_t *cpu, struct instruction_t *instruction) {
     cpu->cycles += instruction->cycles;
     cpu->pc += instruction->bytes;
@@ -26,7 +34,123 @@ void core_ld8(uint8_t *dest, uint8_t const *src) {
 }
 
 int ld_handler(struct cpu_t *cpu, struct instruction_t *instruction) {
-
+    const uint8_t opc = instruction->opcode;
+    if (0 == (opc >> 6)) { // block 0 loads
+        uint8_t ld16_op = opc & 0x0F;
+        switch (ld16_op) {
+        case IM_LD_R16_IMM16: {
+            uint8_t low_byte = memory_get(cpu->memory, cpu->pc + 1);
+            uint8_t high_byte = memory_get(cpu->memory, cpu->pc + 2);
+            uint8_t destination = (opc >> 4) & 0b0000'0011;
+            switch (destination) {
+            case 0b00: {
+                cpu->b = high_byte;
+                cpu->c = low_byte;
+            } break;
+            case 0b01: {
+                cpu->d = high_byte;
+                cpu->e = low_byte;
+            } break;
+            case 0b10: {
+                cpu->h = high_byte;
+                cpu->l = low_byte;
+            } break;
+            case 0b11: {
+                cpu->s = high_byte;
+                cpu->p = low_byte;
+            } break;
+            }
+            cpu->cycles += instruction->cycles;
+            cpu->pc += instruction->bytes;
+        } break;
+        case IM_LD_MEMR16_A: {
+            uint8_t destination = (opc >> 4) & 0b0000'0011;
+            uint16_t addr = 0;
+            switch (destination) {
+                case 0b00: {
+                    addr = (cpu->b << 8) | cpu->c;
+                } break;
+                case 0b01: {
+                    addr = (cpu->d << 8) | cpu->e;
+                } break;
+                case 0b10: {
+                    addr = (cpu->h << 8) | cpu->l;
+                    uint16_t hl_new = addr + 1;
+                    cpu->h = (hl_new >> 8) & 0xFF;
+                    cpu->l = hl_new & 0xFF;
+                } break;
+                case 0b11: {
+                    addr = (cpu->h << 8) | cpu->l;
+                    uint16_t hl_new = addr - 1;
+                    cpu->h = (hl_new >> 8) & 0xFF;
+                    cpu->l = hl_new & 0xFF;
+                } break;
+            }
+            memory_put(cpu->memory, addr, cpu->a);
+            cpu->cycles += instruction->cycles;
+            cpu->pc += instruction->bytes;
+        } break;
+        case IM_LD_A_MEMR16: {
+            uint8_t source = (opc >> 4) & 0b0000'0011;
+            uint16_t addr = 0;
+            switch (source) {
+                case 0b00: {
+                    addr = (cpu->b << 8) | cpu->c;
+                } break;
+                case 0b01: {
+                    addr = (cpu->d << 8) | cpu->e;
+                } break;
+                case 0b10: {
+                    addr = (cpu->h << 8) | cpu->l;
+                    uint16_t hl_new = addr + 1;
+                    cpu->h = (hl_new >> 8) & 0xFF;
+                    cpu->l = hl_new & 0xFF;
+                } break;
+                case 0b11: {
+                    addr = (cpu->h << 8) | cpu->l;
+                    uint16_t hl_new = addr - 1;
+                    cpu->h = (hl_new >> 8) & 0xFF;
+                    cpu->l = hl_new & 0xFF;
+                } break;
+            }
+            cpu->a = memory_get(cpu->memory, addr);
+            cpu->cycles += instruction->cycles;
+            cpu->pc += instruction->bytes;
+        } break;
+        case IM_LD_MEMIMM16_SP: {
+            uint16_t low_byte = memory_get(cpu->memory, cpu->pc + 1);
+            uint16_t high_byte = memory_get(cpu->memory, cpu->pc + 2);
+            uint16_t addr = (high_byte << 8) | low_byte;
+            memory_put(cpu->memory, addr, cpu->p);
+            memory_put(cpu->memory, addr + 1, cpu->s);
+            cpu->cycles += instruction->cycles;
+            cpu->pc += instruction->bytes;
+        } break;
+        case IM_LD_R8_IMM8: {
+            uint8_t destination = (opc >> 3) & 0b0000'0111;
+            uint8_t imm = memory_get(cpu->memory, cpu->pc + 1);
+            uint8_t *r8 = reg[destination];
+            switch (destination) {
+                case R8_B: cpu->b = imm; break;
+                case R8_C: cpu->c = imm; break;
+                case R8_D: cpu->d = imm; break;
+                case R8_E: cpu->e = imm; break;
+                case R8_H: cpu->h = imm; break;
+                case R8_L: cpu->l = imm; break;
+                case R8_HL: {
+                    uint16_t addr = (cpu->h << 8) | cpu->l;
+                    memory_put(cpu->memory, addr, imm);
+                } break;
+                case R8_A: cpu->a = imm; break;
+            }
+            cpu->cycles += instruction->cycles;
+            cpu->pc += instruction->bytes;
+        } break;
+        default: {
+            fprintf(stderr, "Not implemented ld opcode: (0x%x)\n", opc);
+        } break;
+        }
+    }
     return 0;
 }
 

@@ -17,14 +17,14 @@ void cpu_execute_loop(cpu_t *cpu, uint16_t start_addr);
 void cpu_free(cpu_t **cpu);
 
 typedef enum cpu_r8_e {
-    R8_B = 1,
-    R8_C = 1 << 1,
-    R8_D = 1 << 2,
-    R8_E = 1 << 3,
-    R8_H = 1 << 4,
-    R8_L = 1 << 5,
-    R8_MEM_HL = 1 << 6,
-    R8_A = 1 << 7
+    R8_B = 0,
+    R8_C = 1,
+    R8_D = 2,
+    R8_E = 3,
+    R8_H = 4,
+    R8_L = 5,
+    R8_MEM_HL = 6,
+    R8_A = 7
 } cpu_r8_e;
 
 void cpu_set_af(cpu_t *cpu, uint16_t value);
