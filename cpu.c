@@ -83,19 +83,19 @@ void cpu_set_hl(cpu_t *cpu, uint16_t value) {
 }
 
 uint16_t cpu_get_af(cpu_t *cpu) {
-    return cpu->a << 8 | cpu->f;
+    return (uint16_t)(cpu->a) << 8 | cpu->f;
 }
 
 uint16_t cpu_get_bc(cpu_t *cpu) {
-    return cpu->b << 8 | cpu->c;
+    return (uint16_t)(cpu->b) << 8 | cpu->c;
 }
 
 uint16_t cpu_get_de(cpu_t *cpu) {
-    return cpu->d << 8 | cpu->e;
+    return (uint16_t)(cpu->d) << 8 | cpu->e;
 }
 
 uint16_t cpu_get_hl(cpu_t *cpu) {
-    return cpu->h << 8 | cpu->l;
+    return (uint16_t)(cpu->h) << 8 | cpu->l;
 }
 
 void cpu_set_flag(cpu_t *cpu, cpu_flag_mask_e mask, bool value) {

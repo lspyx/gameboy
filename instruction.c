@@ -33,6 +33,175 @@ void core_ld8(uint8_t *dest, uint8_t const *src) {
     *dest = *src;
 }
 
+int ld_0x01(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // ld bc, imm16
+    uint8_t low_byte = memory_get(cpu->memory, cpu->pc + 1);
+    uint8_t high_byte = memory_get(cpu->memory, cpu->pc + 2);
+    cpu->b = high_byte;
+    cpu->c = low_byte;
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+    return 0;
+}
+
+int ld_0x02(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // ld [bc], a
+    uint16_t addr = cpu_get_bc(cpu);
+    memory_put(cpu->memory, addr, cpu->a);
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+    return 0;
+}
+
+    /* [0x03] = { .handler = inc_0x03, .bytes = 1, .cycles = 8, .conditional_cycles = 8, .opcode = 0x03 }, */
+    /* [0x04] = { .handler = inc_0x04, .bytes = 1, .cycles = 4, .conditional_cycles = 4, .opcode = 0x04 }, */
+
+int inc_0x03(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // inc bc
+    uint16_t value = ((uint16_t)cpu->b << 8) | cpu->c;
+    cpu_set_bc(cpu, value + 1);
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+    return 0;
+}
+
+int inc_0x04(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // inc b
+    uint8_t value = cpu->b + 1;
+    cpu->b = value;
+    cpu_set_flag(cpu, FM_Z, value == 0 ? true : false);
+    cpu_set_flag(cpu, FM_N, false);
+    cpu_set_flag(cpu, FM_H, (value & 0x0F) == 0x0F ? true : false);
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+    return 0;
+}
+
+int dec_0x05(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // dec b
+    uint8_t value = cpu->b - 1;
+    cpu->b = value;
+    cpu_set_flag(cpu, FM_Z, value == 0);
+    cpu_set_flag(cpu, FM_N, true);
+    cpu_set_flag(cpu, FM_H, (value & 0x0F) == 0x00);
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+    return 0;
+}
+
+int ld_0x06(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // ld b, imm8
+    uint8_t imm = memory_get(cpu->memory, cpu->pc + 1);
+    cpu->b = imm;
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+    return 0;
+}
+
+int rlca_0x07(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // rotate register a left
+    uint8_t a = cpu->a;
+    int bit_7 = (a >> 7) & 0x01;
+    cpu_set_flag(cpu, FM_C, new_c);
+    cpu_set_flag(cpu, FM_Z, false);
+    cpu_set_flag(cpu, FM_N, false);
+    cpu_set_flag(cpu, FM_H, false);
+    cpu->a = (old_a << 1) | bit_7;
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+    return 0;
+}
+
+int ld_0x08(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // ld [a16], sp
+    uint16_t low_byte = memory_get(cpu->memory, cpu->pc + 1);
+    uint16_t high_byte = memory_get(cpu->memory, cpu->pc + 2);
+    uint16_t addr = (high_byte << 8) | low_byte;
+    memory_put(cpu->memory, addr, cpu->p);
+    memory_put(cpu->memory, addr + 1, cpu->s);
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+    return 0;
+}
+
+int add_0x09(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // add hl, bc
+    uint16_t hl = cpu_get_hl(cpu);
+    uint16_t bc = cpu_get_bc(cpu);
+    uint32_t result = bc + hl;
+    cpu_set_flag(cpu, FM_N, false);
+    cpu_set_flag(cpu, FM_H, ((hl & 0x0fff) + (bc & 0x0fff)) > 0x0fff);
+    cpu_set_flag(cpu, FM_C, result > 0xffff);
+    cpu_set_hl(cpu, (uint16_t)result);
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+    return 0;
+}
+
+int ld_0x0a(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // ld a, [bc]
+    uint16_t addr = cpu_get_bc(cpu);
+    cpu->a = memory_get(cpu->memory, addr);
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+}
+
+int dec_0x0b(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // dec bc
+    uint16_t bc = cpu_get_bc(cpu);
+    cpu_set_bc(cpu, bc - 1);
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+    return 0;
+}
+
+int inc_0x0c(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // inc c
+    uint8_t value = cpu->c + 1;
+    cpu->c = value;
+    cpu_set_flag(cpu, FM_Z, value == 0 ? true : false);
+    cpu_set_flag(cpu, FM_N, false);
+    cpu_set_flag(cpu, FM_H, (value & 0x0F) == 0x0F ? true : false);
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+    return 0;
+}
+
+int dec_0x0d(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // dec c
+    uint8_t value = cpu->c - 1;
+    cpu->c = value;
+    cpu_set_flag(cpu, FM_Z, value == 0 ? true : false);
+    cpu_set_flag(cpu, FM_N, true);
+    cpu_set_flag(cpu, FM_H, (value & 0x0F) == 0x00 ? true : false);
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+    return 0;
+}
+
+int ld_0x0e(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // ld c, imm8
+    uint8_t imm = memory_get(cpu->memory, cpu->pc + 1);
+    cpu->c = imm;
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+    return 0;
+}
+
+int rrca_0x0f(struct cpu_t *cpu, struct instruction_t *instruction) {
+    // rotate register a left
+    uint8_t a = cpu->a;
+    int bit_0 = a & 0x01;
+    cpu_set_flag(cpu, FM_C, new_c);
+    cpu_set_flag(cpu, FM_Z, false);
+    cpu_set_flag(cpu, FM_N, false);
+    cpu_set_flag(cpu, FM_H, false);
+    cpu->a = (a >> 1) | (bit_0 << 7);
+    cpu->cycles += instruction->cycles;
+    cpu->pc += instruction->bytes;
+    return 0;
+}
+
 int ld_handler(struct cpu_t *cpu, struct instruction_t *instruction) {
     const uint8_t opc = instruction->opcode;
     if (0 == (opc >> 6)) { // block 0 loads
@@ -129,7 +298,6 @@ int ld_handler(struct cpu_t *cpu, struct instruction_t *instruction) {
         case IM_LD_R8_IMM8: {
             uint8_t destination = (opc >> 3) & 0b0000'0111;
             uint8_t imm = memory_get(cpu->memory, cpu->pc + 1);
-            uint8_t *r8 = reg[destination];
             switch (destination) {
                 case R8_B: cpu->b = imm; break;
                 case R8_C: cpu->c = imm; break;
@@ -211,6 +379,30 @@ int illegal_handler(struct cpu_t *cpu, struct instruction_t *instruction) {
 }
 
 int inc_handler(struct cpu_t *cpu, struct instruction_t *instruction) {
+    uint8_t opc = instruction->opcode;
+    if (0 == (opc >> 6)) { // block 0 incs
+        if ((opc >> 2) & 1) { // inc r8
+            uint8_t destination = (opc >> 3) & 0b0000'0111;
+            switch (destination) {
+                case R8_B: cpu->b++; break;
+                case R8_C: cpu->c++; break;
+                case R8_D: cpu->d++; break;
+                case R8_E: cpu->e++; break;
+                case R8_H: cpu->h++; break;
+                case R8_L: cpu->l++; break;
+                case R8_HL: {
+                    uint16_t addr = (cpu->h << 8) | cpu->l;
+                    uint8_t value = memory_get(cpu->memory, addr);
+                    memory_put(cpu->memory, addr, value + 1);
+                } break;
+                case R8_A: cpu->a++; break;
+            }
+            cpu->cycles += instruction->cycles;
+            cpu->pc += instruction->bytes;
+        } else if ((opc & 0b00000011) == 0b00000011) { // inc r16
+
+        }
+    }
     return 0;
 }
 
@@ -332,10 +524,10 @@ int xor_handler(struct cpu_t *cpu, struct instruction_t *instruction) {
 
 instruction_t instructions[256] = {
     [0x00] = { .handler = nop_handler, .bytes = 1, .cycles = 4, .conditional_cycles = 4, .opcode = 0x00 },
-    [0x01] = { .handler = ld_handler, .bytes = 3, .cycles = 12, .conditional_cycles = 12, .opcode = 0x00 },
-    [0x02] = { .handler = ld_handler, .bytes = 1, .cycles = 8, .conditional_cycles = 8, .opcode = 0x00 },
-    [0x03] = { .handler = inc_handler, .bytes = 1, .cycles = 8, .conditional_cycles = 8, .opcode = 0x00 },
-    [0x04] = { .handler = inc_handler, .bytes = 1, .cycles = 4, .conditional_cycles = 4, .opcode = 0x00 },
+    [0x01] = { .handler = ld_0x01, .bytes = 3, .cycles = 12, .conditional_cycles = 12, .opcode = 0x01 },
+    [0x02] = { .handler = ld_0x02, .bytes = 1, .cycles = 8, .conditional_cycles = 8, .opcode = 0x02 },
+    [0x03] = { .handler = inc_0x03, .bytes = 1, .cycles = 8, .conditional_cycles = 8, .opcode = 0x03 },
+    [0x04] = { .handler = inc_0x04, .bytes = 1, .cycles = 4, .conditional_cycles = 4, .opcode = 0x04 },
     [0x05] = { .handler = dec_handler, .bytes = 1, .cycles = 4, .conditional_cycles = 4, .opcode = 0x00 },
     [0x06] = { .handler = ld_handler, .bytes = 2, .cycles = 8, .conditional_cycles = 8, .opcode = 0x00 },
     [0x07] = { .handler = rlca_handler, .bytes = 1, .cycles = 4, .conditional_cycles = 4, .opcode = 0x00 },
